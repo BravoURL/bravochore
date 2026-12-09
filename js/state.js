@@ -6,7 +6,7 @@ const SK='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6I
 const STORAGE_URL=`${SB}/storage/v1/object/public/bravochore-photos`;
 // Bumped on every deploy (with version.txt). The app checks version.txt when
 // it comes to the foreground and offers a refresh if it's out of date.
-const APP_VERSION='20261209222441';
+const APP_VERSION='20261209224024';
 const BB_PROXY=`${SB}/functions/v1/blackbird-proxy`;
 // One place for Blackbird's model. The old 'claude-sonnet-4-20250514' was retired,
 // which silently broke every Blackbird reply.
@@ -97,7 +97,7 @@ async function uploadPhoto(file,taskId){
   const ext=file.name.split('.').pop()||'jpg';
   const name=`task_${taskId}_${Date.now()}.${ext}`;
   const r=await fetch(`${SB}/storage/v1/object/bravochore-photos/${name}`,{
-    method:'POST',headers:{'apikey':SK,'Authorization':'Bearer '+SK,'Content-Type':file.type,'x-upsert':'true'},body:file
+    method:'POST',headers:{'apikey':SK,'Authorization':(typeof bcBearer==='function'?await bcBearer():'Bearer '+SK),'Content-Type':file.type,'x-upsert':'true'},body:file
   });
   if(!r.ok)throw new Error(await r.text());
   return `${STORAGE_URL}/${name}`;

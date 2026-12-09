@@ -161,7 +161,13 @@ function kbBindKid(kid){
 }
 
 // Payday: record the week and split it into the jars (whole dollars).
+let kbPaying={};
 async function kbPay(kid,ws){
+  // Guard against a double tap paying the same week twice.
+  if(kbPaying[kid+ws])return;kbPaying[kid+ws]=true;
+  try{return await kbPay2(kid,ws);}finally{delete kbPaying[kid+ws];}
+}
+async function kbPay2(kid,ws){
   const w=kbWeek(kid,ws);if(w.paid)return;
   // No verdict, no pay: every day of the week must be wrapped up first.
   const unwrapped=[0,1,2,3,4,5,6].map(i=>kjAddDays(ws,i)).filter(d=>d<tdStr()&&kjSummary(kid,d).pending);
@@ -208,11 +214,13 @@ function kbAdd(kid,kind){
     <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn-cancel" id="kb-c">Cancel</button><button class="btn-ok" id="kb-s">Save</button></div></div>`;
   document.body.appendChild(w);
   w.querySelector('#kb-c').onclick=()=>w.remove();
-  w.querySelector('#kb-s').onclick=async()=>{
+  w.querySelector('#kb-s').onclick=async e=>{
+    const btn=e.currentTarget;if(btn.disabled)return;
     const amt=Math.round(+w.querySelector('#kb-amt').value);if(!amt||amt<1)return;
+    btn.disabled=true;btn.textContent='Saving…';
     const row={kid,day:tdStr(),week_start:kjWeekStart(tdStr()),kind,amount:kind==='spend'?-amt:amt,
       jar:kind==='spend'?w.querySelector('#kb-jar').value:null,note:w.querySelector('#kb-note').value.trim()||null,by_code:CU};
-    try{const r=await api('bravochore_kid_ledger','POST',row);kbLedger.push((r&&r[0])||row);}catch(_e){chirp("Didn't save. Try again.");return;}
+    try{const r=await api('bravochore_kid_ledger','POST',row);kbLedger.push((r&&r[0])||row);}catch(_e){btn.disabled=false;btn.textContent='Save';chirp("Didn't save. Try again.");return;}
     w.remove();renderKidsTab();
   };
 }

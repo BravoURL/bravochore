@@ -13,28 +13,35 @@ const HOME_V2=(()=>{try{
 const homeEsc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
 // ---------------------------------------------------------------- weather
-// Google Weather API, same browser key as Places (site-restricted, capped).
-// Cached 30 minutes per device.
+// Open-Meteo (free, no key). Dec 2026: the Google Weather API key started
+// returning 403, so weather had silently vanished from Home, the wall and the
+// trip planner. Cached 30 minutes per device.
+const WX_CODES={0:['☀️','Clear'],1:['🌤️','Mostly sunny'],2:['⛅','Partly cloudy'],3:['☁️','Cloudy'],45:['🌫️','Fog'],48:['🌫️','Fog'],
+  51:['🌦️','Light drizzle'],53:['🌦️','Drizzle'],55:['🌧️','Heavy drizzle'],56:['🌧️','Freezing drizzle'],57:['🌧️','Freezing drizzle'],
+  61:['🌦️','Light rain'],63:['🌧️','Rain'],65:['🌧️','Heavy rain'],66:['🌧️','Freezing rain'],67:['🌧️','Freezing rain'],
+  71:['🌨️','Light snow'],73:['🌨️','Snow'],75:['❄️','Heavy snow'],77:['🌨️','Snow grains'],80:['🌦️','Showers'],81:['🌧️','Showers'],
+  82:['⛈️','Heavy showers'],85:['🌨️','Snow showers'],86:['🌨️','Snow showers'],95:['⛈️','Thunderstorms'],96:['⛈️','Thunderstorms'],99:['⛈️','Thunderstorms']};
+function wxCode(c){return WX_CODES[c]||['🌡️',''];}
+async function wxFetch(lat,lon,days){
+  const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code`+
+    `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,uv_index_max&timezone=auto&forecast_days=${days||10}`;
+  const j=await fetch(u).then(r=>r.json());
+  if(!j||j.error||!j.daily)throw new Error(j&&j.reason||'weather');
+  const d=j.daily;
+  return {now:j.current?{t:Math.round(j.current.temperature_2m),desc:wxCode(j.current.weather_code)[1],emoji:wxCode(j.current.weather_code)[0],icon:''}:null,
+    days:d.time.map((t,i)=>({date:t,max:Math.round(d.temperature_2m_max[i]),min:Math.round(d.temperature_2m_min[i]),
+      desc:wxCode(d.weather_code[i])[1],emoji:wxCode(d.weather_code[i])[0],icon:'',rain:d.precipitation_probability_max[i]??null,
+      wind:Math.round(d.wind_speed_10m_max[i]??NaN),uv:d.uv_index_max[i]??null}))};
+}
 async function homeWeather(){
   try{
     const c=JSON.parse(localStorage.getItem('bc_wx')||'null');
-    if(c&&c.v===2&&Date.now()-c.ts<30*60*1000)return c;
+    if(c&&c.v===3&&Date.now()-c.ts<30*60*1000)return c;
   }catch(e){}
-  const k=typeof MEM_PLACES_KEY!=='undefined'?MEM_PLACES_KEY:'';
-  const loc=`location.latitude=${MEM_HOME.lat}&location.longitude=${MEM_HOME.lon}`;
   try{
-    const [now,days]=await Promise.all([
-      fetch(`https://weather.googleapis.com/v1/currentConditions:lookup?key=${k}&${loc}`).then(r=>r.json()),
-      fetch(`https://weather.googleapis.com/v1/forecast/days:lookup?key=${k}&${loc}&days=10&pageSize=10`).then(r=>r.json())
-    ]);
-    const wx={v:2,ts:Date.now(),
-      now:{t:Math.round(now.temperature?.degrees),desc:now.weatherCondition?.description?.text||'',icon:now.weatherCondition?.iconBaseUri||''},
-      days:(days.forecastDays||[]).map(f=>{const d=f.displayDate,day=f.daytimeForecast||{};
-        return {date:`${d.year}-${String(d.month).padStart(2,'0')}-${String(d.day).padStart(2,'0')}`,
-          max:Math.round(f.maxTemperature?.degrees),min:Math.round(f.minTemperature?.degrees),
-          desc:day.weatherCondition?.description?.text||'',rain:day.precipitation?.probability?.percent??null,
-          icon:day.weatherCondition?.iconBaseUri||'',wind:Math.round(day.wind?.speed?.value??NaN),uv:day.uvIndex??null};})};
-    if(!isNaN(wx.now.t))localStorage.setItem('bc_wx',JSON.stringify(wx));
+    const r=await wxFetch(MEM_HOME.lat,MEM_HOME.lon,10);
+    const wx={v:3,ts:Date.now(),now:r.now,days:r.days};
+    if(wx.now&&!isNaN(wx.now.t))localStorage.setItem('bc_wx',JSON.stringify(wx));
     return wx;
   }catch(e){return null;}
 }
@@ -143,7 +150,7 @@ async function renderHome(){
 }
 function homeWxText(wx){
   if(!wx||!wx.now||isNaN(wx.now.t))return '';
-  return `<span class="home-dot">·</span>${wx.now.icon?`<img class="home-wx-ic" src="${wx.now.icon}.svg" alt="">`:''}${homeEsc(wx.now.desc.toLowerCase())}, ${wx.now.t}°`;
+  return `<span class="home-dot">·</span>${wx.now.icon?`<img class="home-wx-ic" src="${wx.now.icon}.svg" alt="">`:(wx.now.emoji?wx.now.emoji+' ':'')}${homeEsc(wx.now.desc.toLowerCase())}, ${wx.now.t}°`;
 }
 async function homeFillMemories(wx){
   const box=document.getElementById('home-mem');if(!box)return;

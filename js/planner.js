@@ -338,7 +338,7 @@ function plMapsUrl(stops){
 function plWxCard(res){
   const d=res.wxDay;
   if(!d)return `<div class="pl-wx"><div class="pl-wx-main"><span class="pl-wx-ic">🌤</span><div><b>No forecast</b><div class="mem-sub">${/unavailable/.test(res.weather||'')?'Couldn\'t get it just now.':'More than 10 days out.'}</div></div></div></div>`;
-  return `<div class="pl-wx"><div class="pl-wx-main">${d.icon?`<img class="pl-wx-img" src="${d.icon}.svg" alt="">`:''}
+  return `<div class="pl-wx"><div class="pl-wx-main">${d.icon?`<img class="pl-wx-img" src="${d.icon}.svg" alt="">`:(d.emoji?`<span class="pl-wx-img" style="font-size:30px;line-height:1">${d.emoji}</span>`:'')}
       <div><b>${plEsc(d.desc)}</b><div class="pl-wx-nums"><span class="pl-wx-hi">${d.max}°</span><span class="mem-sub"> / ${d.min}°</span>
       <span class="mem-sub"> · 💧 ${d.rain??'?'}%${isNaN(d.wind)?'':` · 💨 ${d.wind} km/h`}${d.uv!=null?` · UV ${d.uv}`:''}</span></div></div></div>
     ${res.weatherTake?`<div class="pl-wx-take">${plEsc(res.weatherTake)}</div>`:''}</div>`;
@@ -425,13 +425,7 @@ function trCentre(g){
   return its.length?{lat:its.reduce((a,m)=>a+m.lat,0)/its.length,lon:its.reduce((a,m)=>a+m.lon,0)/its.length}:null;
 }
 async function trForecast(c,from,to){
-  try{
-    const r=await fetch(`https://weather.googleapis.com/v1/forecast/days:lookup?key=${MEM_PLACES_KEY}&location.latitude=${c.lat}&location.longitude=${c.lon}&days=10&pageSize=10`).then(r=>r.json());
-    return (r.forecastDays||[]).map(f=>{const d=f.displayDate,day=f.daytimeForecast||{};
-      return {date:`${d.year}-${String(d.month).padStart(2,'0')}-${String(d.day).padStart(2,'0')}`,desc:day.weatherCondition?.description?.text||'',
-        icon:day.weatherCondition?.iconBaseUri||'',max:Math.round(f.maxTemperature?.degrees),min:Math.round(f.minTemperature?.degrees),
-        rain:day.precipitation?.probability?.percent??null};}).filter(x=>x.date>=from&&x.date<=to);
-  }catch(e){return [];}
+  try{return (await wxFetch(c.lat,c.lon,16)).days.filter(x=>x.date>=from&&x.date<=to);}catch(e){return [];}
 }
 // Higher is nicer: dry, and close to 24°C.
 function trWxScore(days){if(!days.length)return null;return days.reduce((a,d)=>a+(100-(d.rain??20))-Math.abs(d.max-24)*3,0)/days.length;}
@@ -565,7 +559,7 @@ function trShow(res,savedId){
     ${res.days.map(d=>`<div class="pl-card">
       <div class="pl-title">Day ${d.n} · ${plEsc(d.title)}</div>
       <div class="mem-sub">${fmtD(d.date)} · ${plEsc(d.from)} → ${plEsc(d.to)} · ${d.driveTotal} min driving</div>
-      ${d.wx?`<div class="pl-daywx">${d.wx.icon?`<img src="${d.wx.icon}.svg" alt="">`:''}<span><b>${plEsc(d.wx.desc)}</b> ${d.wx.max}° / ${d.wx.min}° · 💧 ${d.wx.rain??'?'}%</span></div>`:''}
+      ${d.wx?`<div class="pl-daywx">${d.wx.icon?`<img src="${d.wx.icon}.svg" alt="">`:(d.wx.emoji||'')}<span><b>${plEsc(d.wx.desc)}</b> ${d.wx.max}° / ${d.wx.min}° · 💧 ${d.wx.rain??'?'}%</span></div>`:''}
       ${d.notes?`<div class="pl-why">${plEsc(d.notes)}</div>`:''}
       <div class="pl-tl">
         <div class="pl-tl-row pl-home"><span class="pl-t">9:00am</span><span>Leave ${plEsc(d.from)}</span></div>

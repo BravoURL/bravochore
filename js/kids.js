@@ -495,8 +495,34 @@ function kjPendingDays(){
   return out;
 }
 function kjDayLabel(d){const t=tdStr();return d===t?'today':d===kjAddDays(t,-1)?'yesterday':new Date(d+'T00:00:00').toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'});}
+// Every unsorted job back to the oldest week we load (about 3 weeks).
+function kjBacklog(){
+  const out=[],today=tdStr();
+  for(let d=kjAddDays(kjWeekStart(today),-21);d<today;d=kjAddDays(d,1))
+    kjKids().forEach(k=>kjJobsFor(k.code,d).forEach(j=>{if(kjState(j,d)==='pending')out.push({j,d});}));
+  return out;
+}
+// One tap to clear a backlog: anything not ticked becomes "didn't apply", so
+// what the kids did tick still gets paid and payday can run.
+async function kjCatchUp(){
+  const b=kjBacklog();if(!b.length)return;
+  const days=new Set(b.map(x=>x.d)).size;
+  if(!(await confirm2(`Catch up ${days} day${days>1?'s':''}?`,`${b.length} unticked jobs become "didn't apply". Anything the girls ticked still counts and gets paid.`,'btn-ok')))return;
+  const rows=b.map(({j,d})=>({job_id:j.id,kid:j.kid,day:d,status:'skip',amount:0,by_code:CU,at:new Date().toISOString()}));
+  try{
+    const r=await fetch(`${SB}/rest/v1/bravochore_kid_done?on_conflict=job_id,day`,{method:'POST',
+      headers:{apikey:SK,Authorization:await bcBearer(),'Content-Type':'application/json',Prefer:'resolution=ignore-duplicates,return=minimal'},
+      body:JSON.stringify(rows)});
+    if(!r.ok)throw new Error(await r.text());
+    kjDone.push(...rows);
+  }catch(_e){kjBanner('😕',"Didn't save. Try again.",'bad');return;}
+  kjBanner('✅','All caught up','');kjAfterChange();
+}
 function kjWrapBanner(){
   const p=kjPendingDays();if(!p.length)return '';
+  const back=kjBacklog(),bd=new Set(back.map(x=>x.d)).size;
+  if(bd>2)return `<div class="kt-wrapban" style="cursor:default">⚠ ${bd} days haven't been wrapped up, so payday can't run.
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn-ok" style="flex:1" onclick="kjCatchUp()">Catch up all</button><button class="qa-btn" style="flex:1" onclick="kjWrapUp('${p[0].d}')">One day at a time</button></div></div>`;
   return `<button class="kt-wrapban" onclick="kjWrapUp('${p[0].d}')">✔ Wrap up ${kjDayLabel(p[0].d)}: ${p[0].n} job${p[0].n>1?'s':''} to sort${p.length>1?` <span class="mem-sub">(+${p.length-1} more day${p.length>2?'s':''})</span>`:''}</button>`;
 }
 function kjWrapUp(day){

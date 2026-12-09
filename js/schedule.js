@@ -66,16 +66,16 @@ function persistRoutineLog(routineId,done){
   if(!id)return;
   const today=tdStr();
   const url=`${SB}/rest/v1/bravochore_routine_logs?on_conflict=routine_id,log_date,owner`;
-  fetch(url,{
+  (typeof bcBearer==='function'?bcBearer():Promise.resolve('Bearer '+SK)).then(auth=>fetch(url,{
     method:'POST',
     headers:{
       'apikey':SK,
-      'Authorization':'Bearer '+SK,
+      'Authorization':auth,
       'Content-Type':'application/json',
       'Prefer':'resolution=merge-duplicates,return=minimal'
     },
     body:JSON.stringify({routine_id:id,owner:CU,log_date:today,done:!!done})
-  }).catch(e=>{/* silent — localStorage still has the truth for this device */});
+  })).catch(e=>{/* silent — localStorage still has the truth for this device */});
 }
 
 async function loadScheduleData(){
@@ -115,7 +115,7 @@ async function loadScheduleData(){
   catch(e){longtermItems=[];}
   // Load today's schedule slots (BravoChore tasks)
   try{const yesterday2=new Date();yesterday2.setDate(yesterday2.getDate()-1);const yStr2=yesterday2.toISOString().slice(0,10);
-    schedSlots=await api('bravochore_schedule_slots','GET',null,`?slot_date=gte.${yStr2}&user_code=eq.${CU}&order=created_at.desc`);}
+    schedSlots=await api('bravochore_schedule_slots','GET',null,`?slot_date=gte.${yStr2}&owner=eq.${CU}&order=created_at.desc`);}
   catch(e){schedSlots=[];}
 }
 

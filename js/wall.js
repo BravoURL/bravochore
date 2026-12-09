@@ -17,7 +17,8 @@ async function wallLoad(force){
     typeof calLoad==='function'?calLoad(true).catch(()=>{}):null,
     typeof mlLoad==='function'?mlLoad(true).catch(()=>{}):null,
     typeof loadEvents==='function'?loadEvents().catch(()=>{}):null,
-    typeof fmLoad==='function'?fmLoad(true).catch(()=>{}):null]);
+    typeof fmLoad==='function'?fmLoad(true).catch(()=>{}):null,
+    typeof homeWeather==='function'?homeWeather().catch(()=>{}):null]);
 }
 // A running timer (started by a grown-up) shows big on the kid's card.
 function wallKidTimer(kid){
