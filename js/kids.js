@@ -301,6 +301,7 @@ async function renderKidsTab(){
     </div>
     ${kjWrapBanner()}
     <div class="kt-actions"><button class="btn-ok" onclick="kjTimerSheet()">⏱ Start a timer</button><button class="qa-btn" onclick="kjWrapUp('${day}')">✔ Wrap up ${day===today?'today':'this day'}</button></div>
+    <button class="qa-btn" style="width:100%;margin:-2px 0 10px" onclick="fmOpen()">👨‍👩‍👧 Family meeting</button>
     ${kjTimerChips()}
     <div class="kt-team"><span>🤝 Team</span><div class="km-bar"><div style="width:${team.pct}%"></div></div><b class="mem-num">${team.pct}%</b></div>
     ${kjKids().map(k=>kjKidCard(k,day)).join('')}

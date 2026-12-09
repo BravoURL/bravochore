@@ -16,7 +16,8 @@ async function wallLoad(force){
     typeof kbLoad==='function'?kbLoad(true).catch(()=>{}):null,
     typeof calLoad==='function'?calLoad(true).catch(()=>{}):null,
     typeof mlLoad==='function'?mlLoad(true).catch(()=>{}):null,
-    typeof loadEvents==='function'?loadEvents().catch(()=>{}):null]);
+    typeof loadEvents==='function'?loadEvents().catch(()=>{}):null,
+    typeof fmLoad==='function'?fmLoad(true).catch(()=>{}):null]);
 }
 // A running timer (started by a grown-up) shows big on the kid's card.
 function wallKidTimer(kid){
@@ -51,12 +52,14 @@ function wallHtml(){
       <div class="wall-cal">${typeof calItems==='function'?days.map(d=>{const items=calItems(d,true);
         return `<div class="wall-day"><div class="wall-day-h">${d===t?'Today':d===days[1]?'Tomorrow':KJ_DOW_LONG[kjDowOf(d)]}</div>
           ${items.map(x=>`<div class="wall-item"><span>${hhEsc(x.icon)}</span><b>${hhEsc(x.title)}</b>${x.time?`<i>${calFmtTime(x.time)}</i>`:''}</div>`).join('')||'<div class="wall-item none">Nothing on</div>'}</div>`;}).join(''):''}</div>
+      ${typeof fmWallHtml==='function'?fmWallHtml():''}
     </div>
     <div class="wall-r">
       ${team?`<div class="wall-team"><span>🤝 Team today</span><div class="km-bar"><div style="width:${team.pct}%"></div></div><b>${team.pct}%</b></div>`:''}
       ${kids.map(wallKid).join('')}
       <div class="wall-adults">${adults.map(p=>`<button class="hh-face wall-adult" data-code="${hhEsc(p.code)}"><span class="hh-face-av sm" style="background:${p.bg};color:${p.color}">${hhEsc(p.avatar||p.code)}</span>${hhEsc(p.name)}</button>`).join('')}</div>
-      <button class="wall-tbtn" onclick="event.stopPropagation();kjTimerSheet()">⏱ Start a timer</button>
+      <div class="wall-btns"><button class="wall-tbtn" onclick="event.stopPropagation();kjTimerSheet()">⏱ Start a timer</button>
+      ${typeof fmOpen==='function'?`<button class="wall-mbtn ${typeof fmDue==='function'&&fmDue()?'due':''}" onclick="event.stopPropagation();fmOpen()">👨‍👩‍👧 Family meeting${typeof fmDue==='function'&&fmDue()?' <b>tonight</b>':''}</button>`:''}</div>
       <div class="wall-hint">Tap your face to start</div>
     </div>
   </div>`;
@@ -112,6 +115,9 @@ async function wallStart(el,bind){
     el.querySelectorAll('.kj-count').forEach(c=>{const left=Math.max(0,+c.dataset.by-Date.now());c.textContent=`${Math.floor(left/60000)}:${String(Math.floor(left%60000/1000)).padStart(2,'0')}`;});
   },1000);
   ['pointerdown','touchstart'].forEach(ev=>el.addEventListener(ev,wallArmIdle,{passive:true}));
+  // Tap a weekly goal on the wall to tick it.
+  if(!el.dataset.fmBound){el.dataset.fmBound='1';el.addEventListener('click',async e=>{const b=e.target.closest('[data-wg]');if(!b)return;
+    e.stopPropagation();await fmToggleGoal(+b.dataset.wg);draw();});}
   wallArmIdle();
 }
 function wallStop(){clearInterval(wallTimer);clearInterval(wallSec);clearTimeout(wallIdle);clearInterval(wallShow);
