@@ -4,7 +4,7 @@
 // Supabase or Blackbird is counted here:
 //  - after 250ms a thin animated bar runs across the top of the screen;
 //  - the button that started it dims and shows a small spinner until done;
-//  - anything still going after 8s shows "Still working…" so nobody re-taps.
+//  - anything still going after 3s shows "Still working…" so nobody re-taps.
 // Loaded first, before any other script makes a request.
 // ================================================================
 (function(){
@@ -18,7 +18,7 @@
     pending++;
     if(pending===1){
       clearTimeout(barTimer);barTimer=setTimeout(()=>{if(pending)bar().classList.add('on');},250);
-      clearTimeout(slowTimer);slowTimer=setTimeout(()=>{if(pending)slow().classList.add('on');},8000);
+      clearTimeout(slowTimer);slowTimer=setTimeout(()=>{if(pending)slow().classList.add('on');},3000);
     }
     // The button tapped just before this request is the one that's waiting.
     if(lastBtn&&Date.now()-lastBtnAt<600&&document.body.contains(lastBtn)){lastBtn.classList.add('bc-busy-btn');busyBtns.add(lastBtn);}
